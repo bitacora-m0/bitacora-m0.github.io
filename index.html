@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bitácora M0</title>
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="dns-prefetch" href="https://googleusercontent.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306255B'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle' fill='%2300A651' font-family='Arial' font-weight='900'%3EM0%3C/text%3E%3C/svg%3E">
 <style>
 html,body{margin:0;height:100%;background:#06255B;font-family:Arial,Helvetica,sans-serif}
@@ -9,19 +13,25 @@ html,body{margin:0;height:100%;background:#06255B;font-family:Arial,Helvetica,sa
 #bar b{color:#4ADE80}#bar button{border:0;border-radius:10px;padding:9px 14px;font:800 13px Arial;cursor:pointer}
 #ok{background:#00A651;color:#fff}#no{background:#13305A;color:#fff}
 #bar.blk{background:#5A1A1A}
+#bell{position:fixed;left:8px;bottom:8px;z-index:6;width:30px;height:30px;border-radius:50%;border:0;background:rgba(11,31,58,.55);color:#fff;font-size:15px;cursor:pointer;opacity:.55;padding:0}#bell:hover{opacity:1}
+#tip{position:fixed;left:46px;bottom:8px;z-index:6;display:none;max-width:330px;background:#0B1F3A;color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4;box-shadow:0 10px 26px rgba(0,0,0,.35)}
 </style></head><body>
 <!-- Bitácora M0 · página que «envuelve» la bitácora para poder mostrar notificaciones de Windows.
      No guarda datos: solo abre la bitácora de Google y muestra los avisos que ella le manda. -->
 <iframe id="app" allow="clipboard-read; clipboard-write; camera; microphone; autoplay" src="https://script.google.com/macros/s/AKfycbxNV_2njHdvzpedM5vttqRJIgcT_daL0LWJIPmwHh_cd1guUWY9vkURLv0uv-bwXAuP/exec"></iframe>
 <div id="bar" role="dialog" aria-label="Notificaciones"><span id="txt">🔔 <b>Activá las notificaciones</b> para enterarte de mensajes y casos aunque estés en otra pestaña.</span><button id="ok" type="button">Activar</button><button id="no" type="button">Ahora no</button></div>
+<button id="bell" type="button" title="Avisos de Windows" aria-label="Avisos de Windows">🔔</button><div id="tip" role="status"></div>
 <script>
 (function(){
   var DEV=false, base='Bitácora M0', pend=0, bar=document.getElementById('bar');
   var ORIG=/^https:\/\/[a-z0-9-]+(-script)?\.googleusercontent\.com$|^https:\/\/script\.google\.com$/;
-  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+  function ls(k,v){try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch(e){return null}}
+  var APP=null;function perm(){return ('Notification'in window)?Notification.permission:'unsupported'}
+  function contar(){try{if(APP&&APP.w)APP.w.postMessage({bcc:'perm',p:perm()},APP.o)}catch(e){}var b=document.getElementById('bell');if(b){b.textContent=perm()==='granted'?'🔔':'🔕';b.title=perm()==='granted'?'Avisos de Windows activos · tocá para probar':'Avisos de Windows apagados · tocá para activar'}}
+  function tip(h,ms){var t=document.getElementById('tip');t.innerHTML=h;t.style.display='block';clearTimeout(tip.k);tip.k=setTimeout(function(){t.style.display='none'},ms||9000)}
   function titulo(){document.title=(pend?'('+pend+') ':'')+base}
   function enFoco(){return document.visibilityState==='visible'&&document.hasFocus()}
-  function pedir(){if(!('Notification'in window))return;Notification.requestPermission().then(function(p){mostrarBarra();if(p==='granted')avisar('✅ Notificaciones activadas','Así te van a llegar los avisos de la bitácora.','prueba',true)})}
+  function pedir(){if(!('Notification'in window))return;Notification.requestPermission().then(function(p){mostrarBarra();contar();if(p==='granted')avisar('✅ Notificaciones activadas','Así te van a llegar los avisos de la bitácora.','prueba',true)})}
   function mostrarBarra(){if(!('Notification'in window)){bar.style.display='none';return}
     var p=Notification.permission;
     if(p==='granted'||(p==='default'&&ls('m0_no')==='1')){bar.style.display='none';return}
@@ -36,15 +46,18 @@ html,body{margin:0;height:100%;background:#06255B;font-family:Arial,Helvetica,sa
   window.addEventListener('message',function(e){
     if(!DEV&&!ORIG.test(e.origin))return;
     var d=e.data;if(!d||typeof d!=='object')return;
+    APP={w:e.source,o:e.origin};
     if(d.bcc==='notif')avisar(String(d.t||'Bitácora M0'),String(d.b||''),String(d.tag||''));
-    else if(d.bcc==='hola')mostrarBarra();
+    else if(d.bcc==='hola'||d.bcc==='perm?'){mostrarBarra();contar()}
   });
   function limpiar(){if(enFoco()&&pend){pend=0;titulo()}}
   window.addEventListener('focus',limpiar);document.addEventListener('visibilitychange',limpiar);setInterval(limpiar,2000);
   document.getElementById('ok').onclick=pedir;
   document.getElementById('no').onclick=function(){ls('m0_no','1');bar.style.display='none'};
   if(DEV){var f=document.getElementById('app'),m=location.search.match(/[?&]src=([^&]+)/);if(m)f.src=decodeURIComponent(m[1])}
-  titulo();setTimeout(mostrarBarra,1500);
+  document.getElementById('bell').onclick=function(){if(perm()==='granted'){avisar('🔔 Prueba de aviso','Si ves este recuadro, los avisos funcionan.','prueba',true);tip('¿No te apareció el recuadro? Revisá en Windows: <b>Configuración → Sistema → Notificaciones</b> → que <b>Google Chrome</b> esté activado y que <b>«No molestar»</b> esté apagado.',12000)}else if(perm()==='denied'){tip('🔕 Los avisos están bloqueados. Tocá el candado 🔒 junto a la dirección → <b>Notificaciones → Permitir</b> y recargá la página.')}else if(perm()==='default'){pedir()}else tip('Este navegador no permite avisos de Windows. Usá Google Chrome.')};
+  if(navigator.permissions&&navigator.permissions.query){navigator.permissions.query({name:'notifications'}).then(function(s){s.onchange=function(){mostrarBarra();contar()}}).catch(function(){})}
+  titulo();contar();setTimeout(mostrarBarra,1500);
 })();
 </script>
 </body></html>
